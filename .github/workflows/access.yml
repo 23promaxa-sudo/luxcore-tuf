@@ -2,6 +2,7 @@ name: Verify deployment access without signing
 on: workflow_dispatch
 permissions:
   contents: read
+  deployments: read
 jobs:
   policy:
     if: github.repository_id == '1514057773' && github.ref == 'refs/heads/main' && github.ref_protected
@@ -13,6 +14,7 @@ jobs:
           persist-credentials: false
       - run: python3 admin/preflight.py
         env:
+          PREFLIGHT_TOKEN: ${{ github.token }}
           TUF_BETA_ENV_ID: ${{ vars.TUF_BETA_ENV_ID }}
   access:
     needs: policy

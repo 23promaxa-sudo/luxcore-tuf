@@ -10,6 +10,7 @@ on:
         description: Initialize empty channels at pre-approved commit IDs only
 permissions:
   contents: read
+  deployments: read
 concurrency:
   group: public-tuf-maintenance
   cancel-in-progress: false
@@ -24,6 +25,7 @@ jobs:
           persist-credentials: false
       - run: python3 admin/preflight.py
         env:
+          PREFLIGHT_TOKEN: ${{ github.token }}
           TUF_BETA_ENV_ID: ${{ vars.TUF_BETA_ENV_ID }}
   refresh:
     needs: audit
