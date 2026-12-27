@@ -67,6 +67,22 @@ def advance(git, channel, pin, signers, now, fetch=read_next):
     require(not warnings, "OWNER_RENEWAL")
 
 
+def initialize(git, channel, pin, signers, now, expected_head):
+    endpoint(channel,1)
+    require(git.branch=="tuf-"+channel and len(expected_head)==40,"GENESIS_BRANCH")
+    parent,tree,entries,roots,approved=git.read(genesis=expected_head)
+    root=validate_root(roots[0],pin,now)
+    initial=verified(root,approved,Targets)
+    require(root.version==initial.version==1 and not initial.targets,"GENESIS_CONTENT")
+    state={"root.json":roots[0]}
+    writes,warnings=plan(state,pin,channel,approved,signers,now)
+    require(not warnings,"OWNER_RENEWAL")
+    packed=bundle(state|writes,roots)
+    stamp=writes.pop("timestamp.json")
+    writes.update({"current.zip":packed,"timestamp.json":stamp})
+    return git.commit(parent,tree,entries,writes)
+
+
 if __name__ == "__main__":
     try:
         channel = sys.argv[1]
@@ -76,8 +92,14 @@ if __name__ == "__main__":
                 os.environ["GITHUB_REF_PROTECTED"] == "true" and
                 os.environ["GITHUB_EVENT_NAME"] in ("schedule","workflow_dispatch"), "CONTEXT")
         git = Git(channel, os.environ.pop("LOCAL_WRITE"), repository=REPO)
-        advance(git, channel, os.environ["ROOT_PIN"], load_signers("ONLINE_"),
-                datetime.now(timezone.utc).replace(microsecond=0))
+        args=(git,channel,os.environ["ROOT_PIN"],load_signers("ONLINE_"),
+              datetime.now(timezone.utc).replace(microsecond=0))
+        bootstrap=os.environ.get("GENESIS_HEAD","")
+        if bootstrap:
+            require(os.environ["GITHUB_EVENT_NAME"]=="workflow_dispatch","GENESIS_MANUAL")
+            print(channel,initialize(*args,bootstrap))
+        else:
+            advance(*args)
     except Exception as exc:
         print("::error::Public metadata maintenance failed",type(exc).__name__)
         sys.exit(1)

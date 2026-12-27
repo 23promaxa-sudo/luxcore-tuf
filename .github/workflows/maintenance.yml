@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
+    inputs:
+      genesis:
+        type: boolean
+        default: false
+        description: Initialize empty channels at pre-approved commit IDs only
 permissions:
   contents: read
 concurrency:
@@ -22,7 +27,7 @@ jobs:
           TUF_BETA_ENV_ID: ${{ vars.TUF_BETA_ENV_ID }}
   refresh:
     needs: audit
-    if: vars.TUF_REFRESH_ENABLED == 'true'
+    if: (vars.TUF_REFRESH_ENABLED == 'true' && !inputs.genesis) || (github.event_name == 'workflow_dispatch' && inputs.genesis && vars.TUF_BOOTSTRAP_ENABLED == 'true' && vars.TUF_REFRESH_ENABLED != 'true')
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -50,8 +55,12 @@ jobs:
           echo "PYTHONPATH=$RUNNER_TEMP/tufpy" >> "$GITHUB_ENV"
       - name: Refresh verified public channel
         env:
+          GENESIS_HEAD: ${{ inputs.genesis && vars.GENESIS_HEAD || '' }}
+          GENESIS_MODE: ${{ inputs.genesis }}
           LOCAL_WRITE: ${{ github.token }}
           ROOT_PIN: ${{ vars.ROOT_PIN }}
           ONLINE_TIMESTAMP: ${{ secrets.ONLINE_TIMESTAMP }}
           ONLINE_SNAPSHOT: ${{ secrets.ONLINE_SNAPSHOT }}
-        run: /usr/bin/python3.12 -S public_feed.py "${{ matrix.channel }}"
+        run: |
+          if [[ "$GENESIS_MODE" == true && ! "$GENESIS_HEAD" =~ ^[0-9a-f]{40}$ ]]; then exit 1; fi
+          /usr/bin/python3.12 -S public_feed.py "${{ matrix.channel }}"

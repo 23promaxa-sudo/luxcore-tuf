@@ -35,7 +35,7 @@ class Git:
         require(ref["ref"]=="refs/heads/"+self.branch, "REF")
         return oid(ref["object"]["sha"])
 
-    def read(self):
+    def read(self, genesis=None):
         parent = self.head()
         tree = oid(self.request("commits/"+parent)["tree"]["sha"])
         listing = self.request("trees/"+tree)
@@ -47,6 +47,9 @@ class Git:
             raw=self.request("blobs/"+oid(item["sha"]))
             require(raw["encoding"]=="base64","ENCODING")
             return base64.b64decode(raw["content"].replace("\n",""),validate=True)
+        if genesis is not None:
+            require(genesis==parent and set(entries)=={"root.json","approved.json"}, "GENESIS_REF")
+            return parent, tree, entries, [blob("root.json")], blob("approved.json")
         ts=blob("timestamp.json")
         sn=str(parse(ts,Timestamp).signed.snapshot_meta.version)+".snapshot.json"
         snapshot=blob(sn)
