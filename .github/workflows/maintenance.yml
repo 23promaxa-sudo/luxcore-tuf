@@ -18,6 +18,8 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 admin/preflight.py
+        env:
+          TUF_BETA_ENV_ID: ${{ vars.TUF_BETA_ENV_ID }}
   refresh:
     needs: audit
     if: vars.TUF_REFRESH_ENABLED == 'true'
@@ -30,7 +32,7 @@ jobs:
       matrix:
         include:
           - channel: beta
-            scope: 'tuf-beta.'
+            scope: 'tuf-beta'
           - channel: stable
             scope: tuf-stable
     environment: ${{ matrix.scope }}
