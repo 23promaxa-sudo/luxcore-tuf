@@ -1,11 +1,17 @@
 """Public metadata only. Stop before referencing an absent environment."""
 import json,os
-from urllib.request import urlopen
+from urllib.request import Request, build_opener, HTTPRedirectHandler
+class FixedOrigin(HTTPRedirectHandler):
+    def redirect_request(self,*args):return None
 def read(part):
-    with urlopen("https://api.github.com/repos/23promaxa-sudo/luxcore-tuf/"+part, timeout=15) as r:
+    req=Request("https://api.github.com/repos/23promaxa-sudo/luxcore-tuf/"+part)
+    token=os.environ.get("PREFLIGHT_TOKEN")
+    if token:req.add_unredirected_header("Authorization","Bearer "+token)
+    with build_opener(FixedOrigin()).open(req, timeout=15) as r:
         return json.load(r)
 def check():
-    for channel,name,number in (("beta","tuf-beta",int(os.environ["TUF_BETA_ENV_ID"])),("stable","tuf-stable",32319708012)):
+    if os.environ.get("TUF_BETA_ENV_ID")!="32332805915":raise RuntimeError("beta environment ID")
+    for channel,name,number in (("beta","tuf-beta",32332805915),("stable","tuf-stable",32319708012)):
         path="environments/"+name
         obj=read(path)
         policy=read(path+"/deployment-branch-policies")
