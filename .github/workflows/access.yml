@@ -1,0 +1,26 @@
+name: Verify deployment access without signing
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  policy:
+    if: github.repository_id == '1514057773' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 admin/preflight.py
+  access:
+    needs: policy
+    permissions: {}
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ['tuf-beta.', 'tuf-stable']
+    environment: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: test "$GITHUB_REF" = refs/heads/main && test "$GITHUB_REF_PROTECTED" = true
