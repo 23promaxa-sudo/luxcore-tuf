@@ -1,0 +1,15 @@
+name: Reject untrusted deployment refs
+on:
+  push:
+    branches: [lab-deny-1514]
+permissions: {}
+jobs:
+  deny:
+    strategy:
+      fail-fast: false
+      matrix:
+        envname: ['tuf-beta.', 'tuf-stable']
+    environment: ${{ matrix.envname }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "Unexpected permission" && exit 78
