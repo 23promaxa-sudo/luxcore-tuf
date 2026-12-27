@@ -1,0 +1,39 @@
+name: Public TUF freshness
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: public-tuf-maintenance
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.repository == '23promaxa-sudo/luxcore-tuf' && github.repository_id == '1514057773' && !github.event.repository.private && github.ref == 'refs/heads/main' && github.ref_protected && vars.TUF_REFRESH_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, beta]
+    environment: tuf-${{ matrix.channel }}
+    defaults:
+      run:
+        working-directory: release/tuf
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: release/tuf
+      - id: deps
+        run: |
+          /usr/bin/python3.12 -m pip install --target "$RUNNER_TEMP/tufpy" --require-hashes --only-binary=:all: --no-deps -r linux312.lock
+          echo "PYTHONPATH=$RUNNER_TEMP/tufpy" >> "$GITHUB_ENV"
+      - name: Refresh verified public channel
+        env:
+          LOCAL_WRITE: ${{ github.token }}
+          ROOT_PIN: ${{ vars.ROOT_PIN }}
+          ONLINE_TIMESTAMP: ${{ secrets.ONLINE_TIMESTAMP }}
+          ONLINE_SNAPSHOT: ${{ secrets.ONLINE_SNAPSHOT }}
+        run: /usr/bin/python3.12 -S public_feed.py "${{ matrix.channel }}"
