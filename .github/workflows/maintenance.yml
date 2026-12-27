@@ -4,20 +4,36 @@ on:
     - cron: '17 */6 * * *'
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: public-tuf-maintenance
   cancel-in-progress: false
 jobs:
+  audit:
+    if: github.repository == '23promaxa-sudo/luxcore-tuf' && github.repository_id == '1514057773' && !github.event.repository.private && github.ref == 'refs/heads/main' && github.ref_protected && (github.event_name == 'workflow_dispatch' || vars.TUF_REFRESH_ENABLED == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 admin/preflight.py
   refresh:
-    if: github.repository == '23promaxa-sudo/luxcore-tuf' && github.repository_id == '1514057773' && !github.event.repository.private && github.ref == 'refs/heads/main' && github.ref_protected && vars.TUF_REFRESH_ENABLED == 'true'
+    needs: audit
+    if: vars.TUF_REFRESH_ENABLED == 'true'
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
-        channel: [stable, beta]
-    environment: tuf-${{ matrix.channel }}
+        include:
+          - channel: beta
+            scope: 'tuf-beta.'
+          - channel: stable
+            scope: tuf-stable
+    environment: ${{ matrix.scope }}
     defaults:
       run:
         working-directory: release/tuf
