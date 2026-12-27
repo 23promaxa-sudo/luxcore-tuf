@@ -5,7 +5,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from git_store import Git, NoRedirect, load_signers
-from renew import plan, require
+from renew import plan, require, validate_root, verified, Targets
 from bundle import bundle
 
 REPO = "23promaxa-sudo/luxcore-tuf"
@@ -35,11 +35,16 @@ def advance(git, channel, pin, signers, now, fetch=read_next):
     require(channel in ("beta", "stable"), "PUBLIC_SCOPE")
     parent, tree, entries, roots, state = git.read()
     # Authenticate the existing chain before selecting its exact successor.
-    delta, warnings = plan(state, pin, channel, None, signers, now)
+    root = validate_root(state["root.json"], pin, now)
+    prior, = [v for k,v in state.items() if k.endswith(".targets.json")]
+    active = verified(root, prior, Targets).expires > now
+    if active:
+        delta, warnings = plan(state, pin, channel, None, signers, now)
     version, = [int(n.split(".")[0]) for n in state if n.endswith(".targets.json")]
     rejected = False
     try:
         candidate = fetch(channel, version+1)
+        require(active or candidate is not None, "EXPIRED_TARGETS")
         if candidate is not None:
             proposed, alerts = plan(state, pin, channel, candidate, signers, now)
             require(f"{version+1}.targets.json" in proposed, "REPLAY")
@@ -47,6 +52,8 @@ def advance(git, channel, pin, signers, now, fetch=read_next):
             delta, warnings = proposed, alerts
     except Exception:
         # A poisoned inbox must not prevent renewal of the last valid chain.
+        if not active:
+            raise
         rejected = True
     if delta:
         packed = bundle(state | delta, roots)
