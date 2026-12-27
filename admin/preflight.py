@@ -1,11 +1,11 @@
 """Public metadata only. Stop before referencing an absent environment."""
-import json
+import json,os
 from urllib.request import urlopen
 def read(part):
     with urlopen("https://api.github.com/repos/23promaxa-sudo/luxcore-tuf/"+part, timeout=15) as r:
         return json.load(r)
 def check():
-    for channel,name,number in (("beta","tuf-beta.",32318942045),("stable","tuf-stable",32319708012)):
+    for channel,name,number in (("beta","tuf-beta",int(os.environ["TUF_BETA_ENV_ID"])),("stable","tuf-stable",32319708012)):
         path="environments/"+name
         obj=read(path)
         policy=read(path+"/deployment-branch-policies")

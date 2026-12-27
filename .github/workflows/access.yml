@@ -12,13 +12,15 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 admin/preflight.py
+        env:
+          TUF_BETA_ENV_ID: ${{ vars.TUF_BETA_ENV_ID }}
   access:
     needs: policy
     permissions: {}
     strategy:
       fail-fast: false
       matrix:
-        name: ['tuf-beta.', 'tuf-stable']
+        name: ['tuf-beta', 'tuf-stable']
     environment: ${{ matrix.name }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2

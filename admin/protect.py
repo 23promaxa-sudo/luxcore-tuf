@@ -39,7 +39,7 @@ def run(apply):
     check(api("/branches/main")["protected"],"main protection not effective")
     envs=api("/environments?per_page=100")["environments"]
     policy=dict(protected_branches=False,custom_branch_policies=True)
-    for name in ("tuf-beta.","tuf-stable"):
+    for name in ("tuf-beta","tuf-stable"):
         path="/environments/"+name
         if not any(e["name"]==name for e in envs) and apply:
             api(path,{"deployment_branch_policy":policy},"PUT")
@@ -51,6 +51,7 @@ def run(apply):
         check(listing["total_count"]==1 and all(p["name"]=="main" and p["type"]=="branch"
               for p in listing["branch_policies"]),name+" must allow only main")
         print(name,"OK")
+        if name=="tuf-beta":print("TUF_BETA_ENV_ID", api("/environments/tuf-beta")["id"])
 
 if __name__=="__main__":
     check(sys.argv[1:] in ([],["--apply"]),"usage: protect.py [--apply]")
